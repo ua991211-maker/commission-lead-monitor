@@ -52,7 +52,7 @@ BLUESKY_QUERIES = [
 MASTODON_INSTANCE = "https://mastodon.social"
 MASTODON_TAGS = ["lookingforartist", "artistwanted", "needanartist", "artrequest", "vtuberartist"]
 BLUESKY_LIMIT = 25
-MAX_AGE_HOURS = 72  # ignore anything older than this
+MAX_AGE_HOURS = 48  # ignore anything older than this
 
 # Google Alerts RSS URLs, one per line or comma-separated, in a GitHub secret.
 GOOGLE_ALERT_FEEDS = [
@@ -82,6 +82,37 @@ NEGATIVE = [
     "you're looking for", "you are looking for", "are you looking for",
     "if you're looking for", "if you are looking for", "#jobs",
 ]
+
+# --- Quality filters -------------------------------------------------------
+# Vague phrases (people often say these when they want art FRIENDS, not a paid
+# artist). For these, the post must ALSO show paid intent.
+WEAK_PHRASES = {
+    "looking for an artist", "looking for artist", "looking for artists",
+    "need an artist", "need artist", "want an artist", "seeking artist",
+    "seeking an artist", "artist needed", "artist wanted", "any artists interested",
+    "can anyone draw", "who can draw", "need art for my", "in need of an artist",
+    "recruiting an artist", "looking for a character designer",
+    "need a character designer",
+}
+PAID_WORDS = [
+    "commission", "paid", "pay ", "paying", "budget", "$", "usd", "price",
+    "rates", "hire", "hiring", "quote", "offer", "per hour", "dm me your",
+    "dm your", "send me your", "portfolio", "inbox me", "reach out",
+]
+# Signs it is NOT a paying buyer (friends, collabs, artists promoting).
+NOISE_WORDS = [
+    "mutuals", "moots", "friends", "friend ", "collab", "art trade", "artist friend",
+    "for fun", "free art", "exposure", "unpaid", "signal boost", "boost this",
+    "rt for", "retweet", "#artistsonbluesky", "#commissionsopen", "#commissionsareopen",
+    "#furryartist", "my art", "my own art", "follow me", "just came across your",
+    "bots replying", "style is so good",
+]
+# Reddit leads are only kept from subreddits where buyers actually post.
+REDDIT_ALLOWED = {
+    "forhire", "hungryartists", "artcommissions", "designjobs", "artists_forhire",
+    "inat", "gamedev", "logodesign", "tattoos", "vtubertech", "vtuber",
+    "commissions", "starvingartists", "slavelabour", "hireanartist",
+}
 
 SUBREDDIT_WEIGHT = {
     "forhire": 15, "artcommissions": 15, "Artists_forhire": 15,
@@ -121,7 +152,7 @@ def load_state():
 
 
 def save_state(state):
-    state["seen_ids"] = state["seen_ids"][-3000:]
+    state["seen_ids"] = list(dict.fromkeys(state["seen_ids"]))[-3000:]
     with open(STATE_FILE, "w") as f:
         json.dump(state, f, indent=2)
 
@@ -192,6 +223,26 @@ def matches_keywords(entry):
         if kw in text:
             return kw
     return None
+
+
+def is_quality(entry, kw):
+    text = f"{entry['title']} {entry['body']}".lower()
+    # Reddit rules
+    if entry.get("subreddit"):
+        sub = entry["subreddit"].lower()
+        if sub not in REDDIT_ALLOWED:
+            return False
+        if sub == "forhire" and "[for hire]" in text:
+            return False
+    if any(n in text for n in NOISE_WORDS):
+        return False
+    # Short replies / one-liners are rarely real briefs
+    if len(entry["body"]) < 25:
+        return False
+    # Vague phrase needs paid intent
+    if kw in WEAK_PHRASES:
+        return detect_budget(entry) is not None or any(p in text for p in PAID_WORDS)
+    return True
 
 
 def detect_budget(entry):
@@ -427,14 +478,16 @@ def main():
     for e in gather():
         if e["id"] in seen or e["id"] in queued:
             continue
+        queued.add(e["id"])  # same post can come from several searches
         age = minutes_old(e)
         if age is not None and age > MAX_AGE_HOURS * 60:
             seen.add(e["id"])  # too old, don't re-check
             state["seen_ids"].append(e["id"])
             continue
         kw = matches_keywords(e)
+        if kw and not is_quality(e, kw):
+            kw = None
         if kw:
-            queued.add(e["id"])
             pending.append((score_match(e), e, kw))
         else:
             state["seen_ids"].append(e["id"])  # non-match, never needs re-check
