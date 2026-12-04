@@ -1,7 +1,5 @@
 {
   "seen_ids": [
-    "t3_1xv47pu",
-    "t3_1xsqf2m",
     "t3_1xo6k3h",
     "t3_1xsg110",
     "t3_1xw33uo",
@@ -2999,6 +2997,8 @@
     "at://did:plc:7bdg4rv4o2xzxduukwnczbet/app.bsky.feed.post/3n3uaa4kd322o",
     "at://did:plc:badpol5uhhg2akhegfg6cady/app.bsky.feed.post/3n3uannmpt22n",
     "at://did:plc:zjyzau76fp4na7trbgcwd3t7/app.bsky.feed.post/3n3uc7yzr3j2x",
-    "at://did:plc:gq2ump4ms6otnr6vilips7bn/app.bsky.feed.post/3n3udncmgvk2n"
+    "at://did:plc:gq2ump4ms6otnr6vilips7bn/app.bsky.feed.post/3n3udncmgvk2n",
+    "at://did:plc:2ibbwzjaab5zbu2n4damhbgp/app.bsky.feed.post/3n3ueaybejk2k",
+    "at://did:plc:igcnlzsxi2cf45p5jqxc3o4l/app.bsky.feed.post/3n3uechl3y22k"
   ]
 }
